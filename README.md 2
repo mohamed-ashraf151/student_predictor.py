@@ -1,0 +1,28 @@
+
+# Student Exam Score Prediction
+
+## Project Overview
+This project uses Machine Learning to predict students' exam scores based on their study hours.
+
+## Technologies Used
+- Python
+- NumPy
+- Matplotlib
+- Scikit-learn
+
+## Machine Learning Algorithm
+Linear Regression
+
+## Model Evaluation
+The model is evaluated using:
+- Mean Absolute Error (MAE)
+- R² Score
+
+## Features
+- Train a Machine Learning model.
+- Predict exam scores based on study hours.
+- Visualize actual scores and predictions.
+- Evaluate model performance.
+
+## Author
+Mohamed Ashraf
