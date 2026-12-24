@@ -1,15 +1,31 @@
 
-print("Welcome to Student Performance Predictor!")
+print("=== Student Performance Predictor ===")
 
 name = input("Enter your name: ")
 
-study_hours = float(input("How many hours do you study per day? "))
+total_hours = 0
 
-if study_hours >= 6:
-    print(name, "You have a high study commitment!")
-elif study_hours >= 3:
-    print(name, "You have a moderate study commitment.")
+for day in range(1, 8):
+    hours = float(input(f"Enter study hours for day {day}: "))
+    
+    if hours < 0 or hours > 24:
+        print("Invalid hours! Try again.")
+        hours = float(input(f"Enter valid hours for day {day}: "))
+
+    total_hours += hours
+
+average = total_hours / 7
+
+print("\n=== Weekly Report ===")
+print("Student:", name)
+print("Total study hours:", total_hours)
+print("Daily average:", round(average, 2))
+
+if average < 3:
+    print("Study Level: Low")
+elif average < 6:
+    print("Study Level: Medium")
 else:
-    print(name, "You may need to study more.")
+    print("Study Level: High")
 
 print("Thank you for using our program!")
