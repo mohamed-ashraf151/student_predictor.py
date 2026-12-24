@@ -1,31 +1,32 @@
 
-print("=== Student Performance Predictor ===")
+print("=== Student Performance Analyzer ===")
 
 name = input("Enter your name: ")
 
-total_hours = 0
+daily_hours = []
+days = ["Saturday", "Sunday", "Monday",
+        "Tuesday", "Wednesday", "Thursday", "Friday"]
 
-for day in range(1, 8):
-    hours = float(input(f"Enter study hours for day {day}: "))
-    
-    if hours < 0 or hours > 24:
-        print("Invalid hours! Try again.")
-        hours = float(input(f"Enter valid hours for day {day}: "))
+for day in days:
+    hours = float(input("Study hours on " + day + ": "))
 
-    total_hours += hours
+    while hours < 0 or hours > 24:
+        print("Enter a valid number between 0 and 24.")
+        hours = float(input("Study hours on " + day + ": "))
 
-average = total_hours / 7
+    daily_hours.append(hours)
+
+total = sum(daily_hours)
+average = total / len(daily_hours)
+
+best_day = days[daily_hours.index(max(daily_hours))]
+worst_day = days[daily_hours.index(min(daily_hours))]
 
 print("\n=== Weekly Report ===")
 print("Student:", name)
-print("Total study hours:", total_hours)
+print("Total hours:", total)
 print("Daily average:", round(average, 2))
-
-if average < 3:
-    print("Study Level: Low")
-elif average < 6:
-    print("Study Level: Medium")
-else:
-    print("Study Level: High")
+print("Best study day:", best_day)
+print("Lowest study day:", worst_day)
 
 print("Thank you for using our program!")
