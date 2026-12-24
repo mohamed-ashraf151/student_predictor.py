@@ -1,0 +1,15 @@
+
+print("Welcome to Student Performance Predictor!")
+
+name = input("Enter your name: ")
+
+study_hours = float(input("How many hours do you study per day? "))
+
+if study_hours >= 6:
+    print(name, "You have a high study commitment!")
+elif study_hours >= 3:
+    print(name, "You have a moderate study commitment.")
+else:
+    print(name, "You may need to study more.")
+
+print("Thank you for using our program!")
