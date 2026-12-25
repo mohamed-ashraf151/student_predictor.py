@@ -1,0 +1,38 @@
+StudyMate AI 🎓
+
+Your Personal AI Learning and Performance Assistant
+
+StudyMate AI is an AI-powered educational application built using Python, Google Gemini API, and Gradio.
+
+Features
+
+- AI Chatbot: Answers educational questions and helps students understand complex topics.
+- Smart Quiz: Generates multiple-choice quizzes and evaluates student answers.
+- Study Planner: Creates personalized study schedules.
+- Performance Analyzer: Analyzes academic grades and provides improvement recommendations.
+
+Technologies Used
+
+- Python
+- Google Gemini API
+- Gradio
+- JSON
+- Regular Expressions
+
+Installation
+
+pip install -r requirements.txt
+
+API Configuration
+
+Set your "GEMINI_API_KEY" as an environment variable or hosting platform Secret.
+
+Run the Application
+
+python app.py
+
+Project Goal
+
+To make learning more interactive, personalized, and accessible through Artificial Intelligence.
+
+Developed by Mohamed Ashraf
