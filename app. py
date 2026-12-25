@@ -1,0 +1,290 @@
+import os
+import json
+import re
+import gradio as gr
+from google import genai
+
+# StudyMate AI - unified Gradio application
+# Set GEMINI_API_KEY in your environment or in your hosting platform's Secrets.
+API_KEY = os.getenv("GEMINI_API_KEY")
+if not API_KEY:
+    raise RuntimeError(
+        "GEMINI_API_KEY is missing. Add it to your environment/Colab Secrets "
+        "or your Hugging Face Space Secrets."
+    )
+
+client = genai.Client(api_key=API_KEY)
+MODEL = "gemini-3.5-flash-lite"
+
+
+def ask_gemini(prompt):
+    """Send a prompt to Gemini and return its text response."""
+    response = client.interactions.create(
+        model=MODEL,
+        input=prompt
+    )
+    answer = getattr(response, "output_text", None)
+    if not answer:
+        answer = str(response)
+    return answer.strip()
+
+
+# -------------------- 1. AI CHATBOT --------------------
+
+def chat_with_ai(message, history):
+    prompt = f"""
+You are StudyMate AI, a friendly educational assistant.
+Answer clearly and help students understand school subjects,
+science, mathematics, programming, and study skills.
+If the user writes in Arabic, answer in Arabic. Otherwise, answer in English.
+Do not invent facts. If you are unsure, say so.
+
+Previous conversation:
+{history}
+
+Student's message:
+{message}
+"""
+    try:
+        return ask_gemini(prompt)
+    except Exception as e:
+        return f"Sorry, an error occurred: {e}"
+
+
+# -------------------- 2. SMART QUIZ --------------------
+
+def generate_quiz(subject, level, number_of_questions):
+    prompt = f"""
+Create {number_of_questions} multiple-choice questions about {subject}
+for a student whose level is {level}.
+Return ONLY valid JSON, with this exact structure:
+{{
+  "questions": [
+    {{
+      "question": "Question text",
+      "options": ["A) option", "B) option", "C) option", "D) option"],
+      "correct_answer": "A",
+      "explanation": "Short explanation"
+    }}
+  ]
+}}
+The correct_answer must be only A, B, C, or D.
+Use accurate educational content.
+"""
+    try:
+        raw = ask_gemini(prompt)
+        match = re.search(r"\{.*\}", raw, re.DOTALL)
+        if not match:
+            return "Could not read the quiz response. Please generate it again.", None
+
+        data = json.loads(match.group(0))
+        questions = data.get("questions", [])
+        if not questions:
+            return "No questions were generated. Please try again.", None
+
+        display = []
+        answer_key = []
+        for i, q in enumerate(questions, 1):
+            options = q.get("options", [])
+            display.append(f"**Question {i}. {q.get('question', '')}**")
+            display.extend([f"- {option}" for option in options])
+            display.append("")
+            answer_key.append({
+                "correct_answer": str(q.get("correct_answer", "")).strip().upper(),
+                "explanation": q.get("explanation", "")
+            })
+
+        return "\n".join(display), answer_key
+    except Exception as e:
+        return f"Quiz error: {e}", None
+
+
+def grade_quiz(answer_text, answer_key):
+    if not answer_key:
+        return "Generate a quiz first."
+    answers = re.findall(r"[A-Da-d]", answer_text or "")
+    if len(answers) < len(answer_key):
+        return (
+            f"Please enter {len(answer_key)} answers in order, using A, B, C, or D. "
+            "Example: A, B, C, D, A"
+        )
+
+    answers = [a.upper() for a in answers[:len(answer_key)]]
+    correct = 0
+    feedback = []
+    for i, (given, item) in enumerate(zip(answers, answer_key), 1):
+        right = item["correct_answer"]
+        is_correct = given == right
+        correct += int(is_correct)
+        status = "Correct" if is_correct else f"Incorrect (correct answer: {right})"
+        feedback.append(
+            f"Question {i}: {status}\nExplanation: {item.get('explanation', '')}"
+        )
+
+    score = round(correct / len(answer_key) * 100, 1)
+    if score >= 80:
+        level = "Excellent"
+    elif score >= 60:
+        level = "Good"
+    else:
+        level = "Needs Improvement"
+
+    return (
+        f"## Quiz Result\n"
+        f"**Score:** {correct}/{len(answer_key)} ({score}%)\n\n"
+        f"**Performance Level:** {level}\n\n"
+        + "\n\n".join(feedback)
+    )
+
+
+# -------------------- 3. STUDY PLANNER --------------------
+
+def create_study_plan(subjects, hours_per_day, exam_date, level):
+    if not subjects or not subjects.strip():
+        return "Please enter at least one subject."
+    prompt = f"""
+Create a realistic, organized study plan for a student.
+Subjects: {subjects}
+Available study hours per day: {hours_per_day}
+Exam date or study deadline: {exam_date}
+Current level: {level}
+
+Write the plan in Arabic if the subjects/details are in Arabic;
+otherwise write it in English. Include daily time blocks, breaks,
+revision, and practice questions. Do not assume unavailable hours.
+"""
+    try:
+        return ask_gemini(prompt)
+    except Exception as e:
+        return f"Study planner error: {e}"
+
+
+# -------------------- 4. STUDENT PERFORMANCE ANALYZER --------------------
+
+def analyze_performance(student_name, subjects_and_grades):
+    if not student_name or not student_name.strip():
+        return "Please enter the student's name."
+    if not subjects_and_grades or not subjects_and_grades.strip():
+        return "Please enter subjects and grades."
+
+    prompt = f"""
+Prepare a helpful student performance report.
+Student name: {student_name}
+Subjects and grades (as provided by the student):
+{subjects_and_grades}
+
+Calculate the average only if the grades and maximum marks are clear.
+Identify strengths and areas to improve, and give practical next steps.
+Do not invent grades or assume a grading scale.
+Write the report in clear English.
+"""
+    try:
+        return ask_gemini(prompt)
+    except Exception as e:
+        return f"Performance analyzer error: {e}"
+
+
+# -------------------- GRADIO USER INTERFACE --------------------
+
+custom_css = """
+.gradio-container {
+    background: #f4f7fb;
+}
+h1 {
+    color: #2563eb;
+    text-align: center;
+}
+button {
+    border-radius: 12px !important;
+}
+"""
+
+with gr.Blocks(theme=gr.themes.Soft(), title="StudyMate AI", css=custom_css) as demo:
+    gr.Markdown("# StudyMate AI")
+    gr.Markdown("Your personal learning and performance assistant.")
+
+    with gr.Tab("AI Chat"):
+        gr.ChatInterface(
+            fn=chat_with_ai,
+            chatbot=gr.Chatbot(height=420),
+            textbox=gr.Textbox(
+                placeholder="Ask StudyMate AI a study question...",
+                label="Your message"
+            )
+        )
+
+    with gr.Tab("Smart Quiz"):
+        gr.Markdown("Generate a multiple-choice quiz, answer it, and check your score.")
+        with gr.Row():
+            quiz_subject = gr.Textbox(label="Subject", placeholder="e.g. Chemistry")
+            quiz_level = gr.Dropdown(
+                choices=["Beginner", "Medium", "Advanced"],
+                value="Medium",
+                label="Study level"
+            )
+            quiz_count = gr.Slider(
+                minimum=3, maximum=10, value=5, step=1,
+                label="Number of questions"
+            )
+        generate_button = gr.Button("Generate Quiz", variant="primary")
+        quiz_output = gr.Markdown()
+        quiz_key_state = gr.State(None)
+        gr.Markdown("Enter your answers in order, for example: A, C, B, D, A")
+        quiz_answers = gr.Textbox(label="Your answers")
+        grade_button = gr.Button("Submit Answers")
+        quiz_result = gr.Markdown()
+        generate_button.click(
+            fn=generate_quiz,
+            inputs=[quiz_subject, quiz_level, quiz_count],
+            outputs=[quiz_output, quiz_key_state]
+        )
+        grade_button.click(
+            fn=grade_quiz,
+            inputs=[quiz_answers, quiz_key_state],
+            outputs=quiz_result
+        )
+
+    with gr.Tab("Study Planner"):
+        gr.Markdown("Build a study schedule based on your subjects and available time.")
+        planner_subjects = gr.Textbox(
+            label="Subjects",
+            placeholder="e.g. Mathematics, Physics, Chemistry"
+        )
+        planner_hours = gr.Number(
+            label="Study hours per day", value=3, minimum=1, maximum=16
+        )
+        planner_date = gr.Textbox(
+            label="Exam date / deadline",
+            placeholder="e.g. 15 January 2027"
+        )
+        planner_level = gr.Dropdown(
+            choices=["Beginner", "Medium", "Advanced"],
+            value="Medium",
+            label="Current level"
+        )
+        planner_button = gr.Button("Create Study Plan", variant="primary")
+        planner_output = gr.Markdown()
+        planner_button.click(
+            fn=create_study_plan,
+            inputs=[planner_subjects, planner_hours, planner_date, planner_level],
+            outputs=planner_output
+        )
+
+    with gr.Tab("Performance Analyzer"):
+        gr.Markdown("Generate a report about academic performance.")
+        student_name = gr.Textbox(label="Student Name", placeholder="Enter your name")
+        grades = gr.Textbox(
+            label="Subjects and grades",
+            lines=5,
+            placeholder="Example:\nMathematics: 90/100\nPhysics: 85/100\nChemistry: 78/100"
+        )
+        analyze_button = gr.Button("Analyze Performance", variant="primary")
+        performance_output = gr.Markdown()
+        analyze_button.click(
+            fn=analyze_performance,
+            inputs=[student_name, grades],
+            outputs=performance_output
+        )
+
+if __name__ == "__main__":
+    demo.launch()
